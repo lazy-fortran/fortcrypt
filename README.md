@@ -1,6 +1,6 @@
 # fortcrypt
 
-Hashes, encryption, signatures and certificates in Fortran, without C and without foreign libraries. A TLS client follows.
+Hashes, encryption, signatures, certificates and a TLS client in Fortran, without C and without foreign libraries.
 
 > **Nobody outside this project has reviewed fortcrypt.** Use it as a client for public pages, where an error costs little.
 > Do not protect secrets with it.
@@ -18,6 +18,8 @@ Hashes, encryption, signatures and certificates in Fortran, without C and withou
 | `fortcrypt_slhdsa` | SLH-DSA-SHA2-128s, signing and checking. It rests on SHA-256 alone and holds against quantum computers | FIPS 205 |
 | `fortcrypt_x509`, `fortcrypt_names` | reading of certificates, names of hosts, limits of authorities | RFC 5280, 9525 |
 | `fortcrypt_trust` | authorities of the system, and the chain from a certificate to them | RFC 5280 |
+| `fortcrypt_tls` | client for TLS 1.3 and 1.2, bytes in and bytes out | RFC 8446, 5246 |
+| `fortcrypt_connection` | the same on a connection of fortstd, for programs that wait | |
 
 Bytes are texts. Numbers have their highest byte first, except for X25519 and Ed25519, whose standards say otherwise.
 
@@ -54,6 +56,35 @@ of at most 64 KiB, and at most 30 signatures are checked for it.
 - On macOS, authorities that a user has added to the keychain are not known. A new Windows has only a few authorities in its store and
   adds others when its own programs need them, so chains may fail there.
 
+## TLS
+
+```fortran
+type(secure_t) :: secure
+call secure_connect(secure, 'example.org', 443, trust, status, 'http/1.1')     ! the last one is offered with ALPN
+call secure_send(secure, request, status)
+call secure_receive(secure, text, status)               ! empty with a good status: the server has finished
+call secure_close(secure, status)
+```
+
+A program with many connections waits for them itself. It moves the bytes, and `tls_t` never waits:
+
+```fortran
+type(tls_t) :: tls
+call tls_start(tls, 'example.org', status, 'http/1.1')
+call tls_output(tls, bytes)                             ! to be sent now, also after each tls_receive and tls_write
+call tls_receive(tls, bytes, trust)                     ! what has arrived, in pieces of any size
+if (tls%state == TLS_READY) call tls_write(tls, request)    ! or still TLS_HANDSHAKE, or TLS_CLOSED, or TLS_FAILED
+call tls_read(tls, text)                                ! what the server has said
+call tls_ended(tls)                                     ! the connection has ended. TLS_FAILED if that was not announced
+print *, tls%message                                    ! why it failed
+```
+
+- TLS 1.3 with ChaCha20-Poly1305 and AES-GCM. TLS 1.2 only with these ciphers and ECDHE. Secrets are exchanged with X25519, P-256 or P-384.
+- Answered: requests for another hello, for new keys and for a certificate of the client, which has none.
+- Missing: resumed connections, early data, renewed handshakes, and all of a server.
+- An end that the server has not announced is an error, since something may have been cut off. Many web servers end like this. Whoever
+  knows the length of an answer may accept it.
+
 ## Time and secrets
 
 Branches and addresses do not depend on secrets. AES reads no table, and curves read a whole table for each step.
@@ -74,7 +105,9 @@ One core of a Ryzen 9 5950X, gfortran 16 `-O3 -march=x86-64-v2`, records of 16 K
 | AES-256-GCM | 105 | | RSA-2048 check, with its key | 71 |
 | | | | SLH-DSA, sign and check | 879000, 894 |
 
-`fpm run --example benchmark --profile release` measures it.
+`fpm run --example benchmark --profile release` measures it. A handshake takes 2.7 ms of the client's core, most of it for
+the signatures of the server (ECDSA P-256) and of two authorities (RSA-2048, ECDSA P-384). Data then arrive with 491 MB/s if the server takes ChaCha20-Poly1305 and with about
+100 MB/s if it takes AES-GCM.
 
 ## Tests
 
@@ -87,6 +120,10 @@ test/timing/run         # needs valgrind
 60 chains made by OpenSSL are judged as OpenSSL judges them, except for two in which fortcrypt is stricter: a key without the right to sign, and
 a certificate for `*.a.b` from an authority that may not certify `c.a.b`. Each bit of a certificate is changed once, and none of the results is
 accepted.
+
+The TLS client talks to the servers of OpenSSL and of Python: both versions, all ciphers and groups, new keys, 300 KB in each direction.
+It refuses expired, foreign and wrongly named certificates, and handshakes with one changed bit. A server
+in memory leaves out, repeats and reorders messages, signs with the wrong key, and sends 20000 damaged ones.
 
 The library needs a compiler with integers of 128 bits, such as gfortran and LLVM Flang.
 

@@ -3,16 +3,17 @@ program test_certificates
     use, intrinsic :: iso_fortran_env, only: int64
     use fortcrypt
     use fortcrypt_names, only: host_address, host_usual
-    use fortstd_program, only: job_t, program_result_t, program_run
     use fortstd_status, only: status_t
-    use fortstd_system, only: file_read_all, folder_create_temporary, folder_remove, time_now
+    use fortstd_system, only: folder_remove, time_now
     use fortstd_test, only: test_suite_t, test_suite_init, test_assert, test_suite_summary, test_suite_exit
+    use helpers, only: make_certificates, part_of
     implicit none
 
     character(len=12), parameter :: OUTCOMES(0:7) = [character(len=12) :: 'good', 'damaged', 'wrong_host', 'not_yet', &
         'expired', 'unknown', 'not_allowed', 'too_long']
     type(test_suite_t) :: suite
     type(status_t) :: status
+    type(trust_t) :: root
     character(len=:), allocatable :: folder, cases
     integer(int64) :: now
     integer :: first, last
@@ -20,12 +21,8 @@ program test_certificates
     call test_suite_init(suite, 'certificates')
     call addresses()
     call names()
-    call folder_create_temporary('fortcrypt-certificates', folder, status)
-    if (.not. status%ok()) error stop 'no temporary folder'
-    call make_certificates()
+    call make_certificates(folder, cases, root)
     now = time_now()/1000000000
-    call file_read_all(folder//'/cases', cases, status)
-    if (.not. status%ok()) error stop 'certificates.py wrote no cases'
     first = 1
     do while (first <= len(cases))
         last = first + index(cases(first:), new_line('a')) - 2
@@ -36,6 +33,7 @@ program test_certificates
     call many_ways()
     call system_store()
     call folder_remove(folder, status)
+    deallocate (folder, cases)
     call test_suite_summary(suite)
     call test_suite_exit(suite)
 
@@ -47,18 +45,6 @@ contains
         call test_assert(suite, condition, name)
     end subroutine check
 
-    subroutine make_certificates()
-        type(job_t) :: job
-        type(program_result_t) :: outcome
-        job%program = 'python3'
-        call job%arguments%push('-I')
-        call job%arguments%push('test/certificates.py')
-        call job%arguments%push(folder)
-        call program_run(job, outcome, status)
-        if (.not. status%ok()) error stop 'the test needs python3 and openssl'
-        if (outcome%exit_code /= 0) error stop 'certificates.py failed'
-    end subroutine make_certificates
-
     subroutine load(name, set)
         character(len=*), intent(in) :: name
         type(trust_t), intent(out) :: set
@@ -68,34 +54,35 @@ contains
     subroutine run_case(line)                       ! outcome host chain trust title
         character(len=*), intent(in) :: line
         type(trust_t) :: sent, trust
-        integer :: at(4), k, problem
-        at(1) = index(line, ' ')
-        do k = 2, 4
-            at(k) = at(k - 1) + index(line(at(k - 1) + 1:), ' ')
-        end do
-        call load(line(at(2) + 1:at(3) - 1), sent)
-        call load(line(at(3) + 1:at(4) - 1), trust)
+        character(len=:), allocatable :: outcome, host, chain, trusted, title
+        integer :: problem
+        call part_of(line, 1, outcome)
+        call part_of(line, 2, host)
+        call part_of(line, 3, chain)
+        call part_of(line, 4, trusted)
+        call part_of(line, 5, title)
+        call load(chain, sent)
+        call load(trusted, trust)
         if (sent%n == 0) then                       ! not even readable
             problem = CHAIN_DAMAGED
         else
-            call chain_check(trust, sent%certificates(1:sent%n), line(at(1) + 1:at(2) - 1), now, problem)
+            call chain_check(trust, sent%certificates(1:sent%n), host, now, problem)
         end if
-        if (line(1:at(1) - 1) == 'damaged') then    ! its first certificate is left out
-            call check(problem /= CHAIN_GOOD .and. sent%n == 1, line(at(4) + 1:))
+        if (outcome == 'damaged') then    ! its first certificate is left out
+            call check(problem /= CHAIN_GOOD .and. sent%n == 1, title)
         else
-            call check(OUTCOMES(problem) == line(1:at(1) - 1), line(at(4) + 1:)//': '//trim(OUTCOMES(problem)))
+            call check(OUTCOMES(problem) == outcome, title//': '//trim(OUTCOMES(problem)))
         end if
     end subroutine run_case
 
     subroutine damaged()
         !! A changed byte in the certificate of the host is always noticed, and a shorter text is never read.
-        type(trust_t) :: sent, trust
+        type(trust_t) :: sent
         type(certificate_t) :: chain(2)
         character(len=:), allocatable :: text, changed
         logical :: is_valid
         integer :: accepted, i, problem, bit, read
         call load('chain1', sent)
-        call load('root.pem', trust)
         chain = sent%certificates(1:2)
         text = chain(1)%text
         accepted = 0
@@ -107,7 +94,7 @@ contains
                 call certificate_read(changed, chain(1), is_valid)
                 if (.not. is_valid) cycle
                 read = read + 1
-                call chain_check(trust, chain, 'site.test', now, problem)
+                call chain_check(root, chain, 'site.test', now, problem)
                 if (problem == CHAIN_GOOD) accepted = accepted + 1
             end do
             call certificate_read(text(1:i - 1), chain(1), is_valid)
@@ -121,15 +108,14 @@ contains
 
     subroutine many_ways()
         !! Ten certificates of the same name, none of them trusted, must not cost more than a few checks of signatures.
-        type(trust_t) :: sent, trust
+        type(trust_t) :: sent
         type(certificate_t) :: chain(10)
         integer(int64) :: start
         integer :: problem
         call load('self.pem', sent)
-        call load('root.pem', trust)
         chain = sent%certificates(1)
         start = time_now()
-        call chain_check(trust, chain, 'site.test', now, problem)
+        call chain_check(root, chain, 'site.test', now, problem)
         call check(problem /= CHAIN_GOOD, 'a crowd of certificates')
         call check(time_now() - start < 5000000000_int64, 'a crowd of certificates ends soon')
     end subroutine many_ways
