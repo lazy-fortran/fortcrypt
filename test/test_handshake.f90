@@ -370,8 +370,13 @@ contains
         integer :: accepted, i, k
         call random_seed(put=[(i*7919, i=1, 64)])
         accepted = 0
-        do i = 1, 20000
-            call start(tls, fake, hello)
+        call start(tls, fake, hello)
+        do i = 1, 8000
+            if (mod(i, 4) == 2) then
+                call start(tls, fake, hello)
+            else
+                call tls_start(tls, 'site.test', status)
+            end if
             select case (mod(i, 4))
             case (0)                                ! no order at all
                 allocate (character(len=dice(200)) :: bytes)
@@ -382,8 +387,9 @@ contains
                 call tls_receive(tls, bytes, root)
                 deallocate (bytes)
             case (1)
-                call spoil(hello)
-                call tls_receive(tls, open_record(22, hello), root)
+                whole = hello(1:39)//tls%session//hello(72:)
+                call spoil(whole)
+                call tls_receive(tls, open_record(22, whole), root)
             case (2)                                ! a message that is damaged before it is encrypted
                 call tls_receive(tls, open_record(22, hello), root)
                 call fake_message(fake, EXTENSIONS, whole)

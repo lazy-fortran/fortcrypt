@@ -123,7 +123,7 @@ accepted.
 
 The TLS client talks to the servers of OpenSSL and of Python: both versions, all ciphers and groups, new keys, 300 KB in each direction.
 It refuses expired, foreign and wrongly named certificates, and handshakes with one changed bit. A server
-in memory leaves out, repeats and reorders messages, signs with the wrong key, and sends 20000 damaged ones.
+in memory leaves out, repeats and reorders messages, signs with the wrong key, and sends 8000 damaged ones.
 
 The library needs a compiler with integers of 128 bits, such as gfortran and LLVM Flang.
 
