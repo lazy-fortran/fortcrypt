@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs timing.f90 in valgrind. Fails if the time of an operation can depend on a secret, or if a planted fault stays unnoticed.
+set -eu
+cd "$(dirname "$0")/../.."
+fpm build --tests --profile release --flag "${FFLAGS:--O2 -g}"
+program=$(find build -name timing -type f | xargs ls -t | head -n 1)
+check="valgrind -q --error-exitcode=9 --max-stackframe=9999999"
+$check "$program"
+if $check "$program" planted > /dev/null 2>&1; then
+    echo "valgrind did not notice the planted fault" >&2
+    exit 1
+fi
+echo "No branch and no address depends on a secret."

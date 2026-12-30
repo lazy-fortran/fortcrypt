@@ -1,0 +1,16 @@
+module fortcrypt
+    !! All parts of the library under one name.
+    use fortcrypt_aes, only: aes_t, aes_start, aes_encrypt, AES_BATCH
+    use fortcrypt_bytes, only: same, wipe
+    use fortcrypt_chacha, only: chacha_seal, chacha_open, chacha_change, poly1305
+    use fortcrypt_curves, only: curve_t, curve_start, curve_public, curve_shared, ecdsa_verify, unhex
+    use fortcrypt_ed25519, only: ed25519_public, ed25519_sign, ed25519_verify
+    use fortcrypt_gcm, only: gcm_t, gcm_start, gcm_seal, gcm_open
+    use fortcrypt_hmac, only: hmac_t, hmac_start, hmac_add, hmac_end, hmac, hkdf_extract, hkdf_expand
+    use fortcrypt_rsa, only: rsa_t, rsa_start, rsa_verify, rsa_verify_pss
+    use fortcrypt_sha2, only: sha2_t, sha2_start, sha2_add, sha2_end, sha2_hash, LONGEST_HASH
+    use fortcrypt_slhdsa, only: slhdsa_public, slhdsa_sign, slhdsa_verify, SLHDSA_SIGNATURE
+    use fortcrypt_x25519, only: x25519, x25519_public
+    implicit none
+    public
+end module fortcrypt
