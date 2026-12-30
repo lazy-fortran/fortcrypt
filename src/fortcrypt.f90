@@ -10,6 +10,10 @@ module fortcrypt
     use fortcrypt_rsa, only: rsa_t, rsa_start, rsa_verify, rsa_verify_pss
     use fortcrypt_sha2, only: sha2_t, sha2_start, sha2_add, sha2_end, sha2_hash, LONGEST_HASH
     use fortcrypt_slhdsa, only: slhdsa_public, slhdsa_sign, slhdsa_verify, SLHDSA_SIGNATURE
+    use fortcrypt_trust, only: trust_t, trust_system, trust_add_file, trust_add_text, trust_add_certificate, chain_check, &
+        chain_message, CHAIN_GOOD, CHAIN_DAMAGED, CHAIN_WRONG_HOST, CHAIN_NOT_YET, CHAIN_EXPIRED, CHAIN_UNKNOWN, &
+        CHAIN_NOT_ALLOWED, CHAIN_TOO_LONG
+    use fortcrypt_x509, only: certificate_t, certificate_read
     use fortcrypt_x25519, only: x25519, x25519_public
     implicit none
     public

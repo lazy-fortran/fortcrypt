@@ -1,6 +1,6 @@
 # fortcrypt
 
-Hashes, encryption and signatures in Fortran, without C and without foreign libraries. Certificates and a TLS client follow.
+Hashes, encryption, signatures and certificates in Fortran, without C and without foreign libraries. A TLS client follows.
 
 > **Nobody outside this project has reviewed fortcrypt.** Use it as a client for public pages, where an error costs little.
 > Do not protect secrets with it.
@@ -16,6 +16,8 @@ Hashes, encryption and signatures in Fortran, without C and without foreign libr
 | `fortcrypt_curves` | P-256 and P-384: exchange of a secret (ECDH), check of ECDSA signatures | SP 800-186, FIPS 186-5 |
 | `fortcrypt_rsa` | check of RSA signatures, PKCS#1 v1.5 and PSS, 1024 to 4096 bits | RFC 8017 |
 | `fortcrypt_slhdsa` | SLH-DSA-SHA2-128s, signing and checking. It rests on SHA-256 alone and holds against quantum computers | FIPS 205 |
+| `fortcrypt_x509`, `fortcrypt_names` | reading of certificates, names of hosts, limits of authorities | RFC 5280, 9525 |
+| `fortcrypt_trust` | authorities of the system, and the chain from a certificate to them | RFC 5280 |
 
 Bytes are texts. Numbers have their highest byte first, except for X25519 and Ed25519, whose standards say otherwise.
 
@@ -32,6 +34,25 @@ if (.not. ed25519_verify(open, text, signature)) stop 'forged'
 call chacha_seal(key, nonce, header, text, tag)         ! in place. A nonce is used once with a key
 if (.not. chacha_open(key, nonce, header, text, tag)) stop 'changed'
 ```
+
+## Certificates
+
+```fortran
+type(trust_t) :: trust
+call trust_system(trust, status)                        ! or trust_add_file, trust_add_text, trust_add_certificate
+call certificate_read(bytes, chain(1), is_valid)        ! in DER, as TLS sends them
+call chain_check(trust, chain, 'example.org', seconds, problem)
+if (problem /= CHAIN_GOOD) print *, chain_message(problem)
+```
+
+`trust_system` reads the file named by the variable `SSL_CERT_FILE`, or else the file of the system on Linux and macOS and the certificate
+store on Windows. Checked are the signatures, dates, names, constraints on names, path length, and allowed uses of the keys. A chain has at most 10 certificates
+of at most 64 KiB, and at most 30 signatures are checked for it.
+
+- Not checked: whether an authority has withdrawn a certificate, and the public logs of issued ones.
+- Refused: SHA-1, RSA below 2048 bits, curves other than P-256, P-384 and Ed25519, and hosts that stand in the common name only.
+- On macOS, authorities that a user has added to the keychain are not known. A new Windows has only a few authorities in its store and
+  adds others when its own programs need them, so chains may fail there.
 
 ## Time and secrets
 
@@ -58,10 +79,14 @@ One core of a Ryzen 9 5950X, gfortran 16 `-O3 -march=x86-64-v2`, records of 16 K
 ## Tests
 
 ```sh
-fo test                 # or: fpm test
+fo test                 # or: fpm test. Needs python3 and openssl
 test/published/run      # 8644 vectors of Project Wycheproof and NIST, fetched when it runs
 test/timing/run         # needs valgrind
 ```
+
+60 chains made by OpenSSL are judged as OpenSSL judges them, except for two in which fortcrypt is stricter: a key without the right to sign, and
+a certificate for `*.a.b` from an authority that may not certify `c.a.b`. Each bit of a certificate is changed once, and none of the results is
+accepted.
 
 The library needs a compiler with integers of 128 bits, such as gfortran and LLVM Flang.
 
