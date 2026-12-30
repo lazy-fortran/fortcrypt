@@ -5,6 +5,8 @@ module fortcrypt
     use fortcrypt_chacha, only: chacha_seal, chacha_open, chacha_change, poly1305
     use fortcrypt_connection, only: secure_t, secure_connect, secure_start, secure_send, secure_receive, secure_close
     use fortcrypt_curves, only: curve_t, curve_start, curve_public, curve_shared, ecdsa_verify, unhex
+    use fortcrypt_double, only: double_public, double_sign, double_verify, DOUBLE_RANDOM, DOUBLE_SECRET, DOUBLE_OPEN, &
+        DOUBLE_SIGNATURE
     use fortcrypt_ed25519, only: ed25519_public, ed25519_sign, ed25519_verify
     use fortcrypt_gcm, only: gcm_t, gcm_start, gcm_seal, gcm_open
     use fortcrypt_hmac, only: hmac_t, hmac_start, hmac_add, hmac_end, hmac, hkdf_extract, hkdf_expand
