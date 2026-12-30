@@ -1,0 +1,17 @@
+#!/bin/sh
+# Fetches the published test vectors at fixed revisions and runs test_published with them.
+set -eu
+cd "$(dirname "$0")/../.."
+into=${TMPDIR:-/tmp}/fortcrypt-vectors
+mkdir -p "$into/acvp"
+if [ ! -d "$into/wycheproof" ]; then
+    git clone -q --filter=blob:none --no-checkout https://github.com/C2SP/wycheproof.git "$into/wycheproof"
+    git -C "$into/wycheproof" checkout -q cb2308fa39a7451e03405ef4796d62dc9924d82d
+fi
+for name in keyGen sigGen sigVer; do
+    file=$into/acvp/SLH-DSA-$name-FIPS205.json
+    [ -s "$file" ] || curl -sSfL -o "$file" \
+        "https://raw.githubusercontent.com/usnistgov/ACVP-Server/3adf0837732eab0f801b387692b2db2166687208/gen-val/json-files/SLH-DSA-$name-FIPS205/internalProjection.json"
+done
+python3 -I test/published/convert.py "$into/wycheproof/testvectors_v1" "$into/acvp" > "$into/lines"
+FORTCRYPT_VECTORS=$into/lines fpm test test_published --profile release
