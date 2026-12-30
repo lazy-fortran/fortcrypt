@@ -16,6 +16,7 @@ Hashes, encryption, signatures, certificates and a TLS client in Fortran, withou
 | `fortcrypt_curves` | P-256 and P-384: exchange of a secret (ECDH), check of ECDSA signatures | SP 800-186, FIPS 186-5 |
 | `fortcrypt_rsa` | check of RSA signatures, PKCS#1 v1.5 and PSS, 1024 to 4096 bits | RFC 8017 |
 | `fortcrypt_slhdsa` | SLH-DSA-SHA2-128s, signing and checking. It rests on SHA-256 alone and holds against quantum computers | FIPS 205 |
+| `fortcrypt_double` | both signatures under one text, of which both must be right, for releases | |
 | `fortcrypt_x509`, `fortcrypt_names` | reading of certificates, names of hosts, limits of authorities | RFC 5280, 9525 |
 | `fortcrypt_trust` | authorities of the system, and the chain from a certificate to them | RFC 5280 |
 | `fortcrypt_tls` | client for TLS 1.3 and 1.2, bytes in and bytes out | RFC 8446, 5246 |
