@@ -28,9 +28,14 @@ endif()
 
 if(FORTCRYPT_BUILD_TESTS)
     enable_testing()
-    foreach(name IN ITEMS certificates primitives)
+    add_library(fortcrypt_test_helpers OBJECT test/helpers.f90 test/fake_server.f90)
+    set_target_properties(fortcrypt_test_helpers PROPERTIES
+        Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test_modules")
+    target_include_directories(fortcrypt_test_helpers PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/test_modules")
+    target_link_libraries(fortcrypt_test_helpers PUBLIC fortcrypt)
+    foreach(name IN ITEMS certificates handshake primitives tls)
         add_executable(fortcrypt_test_${name} test/test_${name}.f90)
-        target_link_libraries(fortcrypt_test_${name} PRIVATE fortcrypt)
+        target_link_libraries(fortcrypt_test_${name} PRIVATE fortcrypt_test_helpers)
         add_test(NAME fortcrypt_${name} COMMAND fortcrypt_test_${name}
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
     endforeach()
