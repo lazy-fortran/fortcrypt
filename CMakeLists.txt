@@ -7,7 +7,7 @@ if(NOT TARGET fortstd::fortstd)
     include(FetchContent)
     FetchContent_Declare(fortstd
         GIT_REPOSITORY https://github.com/lazy-fortran/fortstd.git
-        GIT_TAG ebe02fcfca0480b70edd64e4e1cfb676d4735f66
+        GIT_TAG 6ecef9d0ccc33817b6fc8398061ef749d118e2e1
     )
     FetchContent_MakeAvailable(fortstd)
 endif()
