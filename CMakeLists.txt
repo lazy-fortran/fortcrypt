@@ -7,7 +7,7 @@ if(NOT TARGET fortstd::fortstd)
     include(FetchContent)
     FetchContent_Declare(fortstd
         GIT_REPOSITORY https://github.com/lazy-fortran/fortstd.git
-        GIT_TAG 640f0bf5f4be40c77bc652d66c2c860e62d9e101
+        GIT_TAG fc88cbc5a3b66dc4f01b0e8830505efe02612afb
     )
     FetchContent_MakeAvailable(fortstd)
 endif()
@@ -28,9 +28,10 @@ endif()
 
 if(FORTCRYPT_BUILD_TESTS)
     enable_testing()
-    foreach(name IN ITEMS primitives)
+    foreach(name IN ITEMS certificates primitives)
         add_executable(fortcrypt_test_${name} test/test_${name}.f90)
         target_link_libraries(fortcrypt_test_${name} PRIVATE fortcrypt)
-        add_test(NAME fortcrypt_${name} COMMAND fortcrypt_test_${name})
+        add_test(NAME fortcrypt_${name} COMMAND fortcrypt_test_${name}
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
     endforeach()
 endif()
