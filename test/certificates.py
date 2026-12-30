@@ -59,14 +59,15 @@ def join(names, name):
 
 
 def case(outcome, title, sent, host="site.test", trusted="root", differs=False):
-    """`differs` marks the chains that OpenSSL accepts and fortcrypt does not, or the reverse."""
+    """`differs` marks the chains that OpenSSL accepts and fortcrypt does not, or the reverse, None those of which versions of
+    OpenSSL think differently."""
     number = len(cases) + 1
     chain = join(sent, f"chain{number}")
     trust = folder / f"{trusted}.pem"
     how = "-verify_ip" if host.replace(".", "").isdigit() or ":" in host else "-verify_hostname"
     result = openssl("verify", "-CAfile", trust, "-untrusted", chain, "-purpose", "sslserver", "-auth_level", "2", how,
                      host.rstrip("."), folder / f"{sent[0]}.pem")
-    if ((result.returncode == 0) != (outcome == "good")) != differs:
+    if differs is not None and ((result.returncode == 0) != (outcome == "good")) != differs:
         sys.exit(f"OpenSSL judges otherwise: {title}\n{result.stdout}{result.stderr}")
     cases.append(f"{outcome} {host} chain{number} {trusted}.pem {title}")
 
@@ -133,7 +134,7 @@ case("damaged", "an unknown critical extension", ["strange", "inner"])
 make("curious", "inner", extensions=SITE + ["1.2.3.4=ASN1:NULL"])
 case("good", "an unknown extension", ["curious", "inner"])
 make("common", "inner", extensions=LEAF, subject="/CN=site.test")
-case("wrong_host", "a host in the common name only", ["common", "inner"])
+case("wrong_host", "a host in the common name only", ["common", "inner"], differs=None)     # good for OpenSSL 3
 make("self", extensions=SITE)
 case("unknown", "signed by itself", ["self"])
 case("good", "signed by itself and trusted", ["self"], trusted="self")
